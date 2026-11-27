@@ -1,5 +1,5 @@
 """Catálogo automático inicial do Aprender."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 @dataclass(frozen=True)
 class SeedWord:
@@ -7,9 +7,12 @@ class SeedWord:
     part_of_speech: str
     translation: str
     example_sentence: str
-    example_sentences: tuple[str, str, str]
+    example_sentences: tuple[str, ...]
     distractors: tuple[str, str, str]
     level: str
+    pinyin: str = ""
+    example_pinyin_sentences: tuple[str, ...] = ("", "", "", "")
+    example_translations: tuple[str, ...] = ("", "", "", "")
 
 AUTO_VOCAB = {
     "ingles": [
@@ -48,4 +51,56 @@ AUTO_VOCAB = {
         SeedWord("bien sûr","expression","claro","Bien sûr, je peux vous aider.",("Bien sûr, je peux vous aider.","Bien sûr, je me souviens de vous.","Bien sûr, vous pouvez venir avec nous."),("talvez","desculpa","obrigado"),"A1"),
         SeedWord("je ne sais pas","expression","eu não sei","Je ne sais pas.",("Je ne sais pas.","Je ne sais pas ce qui s'est passé.","Désolé, je ne sais pas."),("eu entendo","até logo","com licença"),"A1"),
     ],
+}
+
+
+# 4ª frase de cada palavra: a principal + 3 em "Mais exemplos", todas distintas.
+_FOURTH_SENTENCE = {
+    "ingles": {
+        "money": "He spends too much money on games.",
+        "food": "This food smells amazing.",
+        "friend": "A good friend always listens.",
+        "work": "We finish work at six.",
+        "problem": "That is not my problem.",
+        "want": "I want to learn English.",
+        "need": "You need to sleep more.",
+        "like": "I like walking in the park.",
+        "of course": "Of course! See you tomorrow.",
+        "I don't know": "I don't know him very well.",
+    },
+    "italiano": {
+        "soldi": "Spende troppi soldi in vestiti.",
+        "cibo": "Questo cibo ha un ottimo profumo.",
+        "amico": "Un buon amico ascolta sempre.",
+        "lavoro": "Finiamo il lavoro alle sei.",
+        "problema": "Non è un mio problema.",
+        "volere": "Voglio imparare l'italiano.",
+        "avere bisogno": "Abbiamo bisogno di una macchina nuova.",
+        "piacere": "Mi piace camminare nel parco.",
+        "certo": "Certo! Ci vediamo domani.",
+        "non lo so": "Non lo so, devo chiedere.",
+    },
+    "frances": {
+        "argent": "Il dépense trop d'argent en vêtements.",
+        "nourriture": "Cette nourriture sent très bon.",
+        "ami": "Un bon ami écoute toujours.",
+        "travail": "Nous finissons le travail à six heures.",
+        "problème": "Ce n'est pas mon problème.",
+        "vouloir": "Je veux apprendre le français.",
+        "avoir besoin": "Nous avons besoin d'une nouvelle voiture.",
+        "aimer": "J'aime me promener dans le parc.",
+        "bien sûr": "Bien sûr ! À demain.",
+        "je ne sais pas": "Je ne sais pas, je vais demander.",
+    },
+}
+
+AUTO_VOCAB = {
+    language: [
+        replace(item, example_sentences=(*item.example_sentences, _FOURTH_SENTENCE[language][item.word]))
+        if language in _FOURTH_SENTENCE and item.word in _FOURTH_SENTENCE[language]
+        and len(item.example_sentences) < 4
+        else item
+        for item in items
+    ]
+    for language, items in AUTO_VOCAB.items()
 }

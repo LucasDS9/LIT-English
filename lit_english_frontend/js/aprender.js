@@ -165,24 +165,52 @@ let vocabAudioCache = null;
 let vocabAnswered = false;
 let vocabStorageKey = "lit_vocab_active_card";
 let vocabExamples = [];
+let vocabMainSentences = [];
+let vocabMainIdx = 0;
 let vocabSavedExamples = new Set();
 let vocabWordAudio = null;
 let vocabPendingAutoplay = null;
 const vocabWordAudioCache = new Map();
 
-function getDistinctExamples(card) {
-  const main = String(card?.example_sentence || "").trim().toLowerCase();
-  const list = Array.isArray(card?.example_sentences) ? card.example_sentences : [];
+// Todas as frases distintas do card (a principal + os exemplos), na ordem.
+function getSentencePool(card) {
+  const raw = [card?.example_sentence, ...(Array.isArray(card?.example_sentences) ? card.example_sentences : [])];
   const seen = new Set();
-  return list
+  return raw
     .map(sentence => String(sentence || "").trim())
     .filter(sentence => {
       const key = sentence.toLowerCase();
-      if (!sentence || key === main || seen.has(key)) return false;
+      if (!sentence || seen.has(key)) return false;
       seen.add(key);
       return true;
-    })
-    .slice(0, 3);
+    });
+}
+
+// "Mais exemplos": as frases que NÃO estão sendo mostradas como principal.
+function getDistinctExamples(card, mainSentence = "") {
+  const main = String(mainSentence || "").trim().toLowerCase();
+  return getSentencePool(card).filter(sentence => sentence.toLowerCase() !== main).slice(0, 3);
+}
+
+function sentenceSourceIndex(card, sentence) {
+  const list = Array.isArray(card?.example_sentences) ? card.example_sentences : [];
+  const idx = list.findIndex(item => String(item || "").trim() === sentence);
+  if (idx >= 0) return idx;
+  return sentence === String(card?.example_sentence || "").trim() ? 0 : -1;
+}
+
+function currentMainSentence() {
+  return vocabMainSentences[vocabMainIdx] || "";
+}
+
+// Português: adjetivos aparecem nas duas formas ("bonito" -> "bonito/a").
+function formatPtTranslation(text, partOfSpeech) {
+  const t = String(text || "").trim();
+  if (!t || String(partOfSpeech || "").toLowerCase() !== "adjective") return t;
+  if (t.includes("/") || /\s/.test(t)) return t;
+  if (/o$/i.test(t)) return `${t}/a`;
+  if (/(or|ês|ol)$/i.test(t)) return `${t}/a`;
+  return t;
 }
 
 async function playVocabWord(word) {
@@ -219,10 +247,44 @@ function setVocabFlag(language) {
   if (vocabFlagEl) vocabFlagEl.innerHTML = FLAG_SVG[getTargetKey({target_language: language})] || FLAG_SVG.ingles;
 }
 
+// Divide um trecho de texto em palavras. Retorna [{text, isWord}], onde os
+// trechos que não são palavra (espaços, pontuação) vêm intactos.
+const CJK_RE = /[㐀-鿿]/;
+let cjkSegmenter = null;
+function splitIntoTokens(text) {
+  if (!text) return [];
+  if (CJK_RE.test(text) && typeof Intl !== "undefined" && Intl.Segmenter) {
+    cjkSegmenter = cjkSegmenter || new Intl.Segmenter("zh", { granularity: "word" });
+    return Array.from(cjkSegmenter.segment(text), part => ({ text: part.segment, isWord: !!part.isWordLike }));
+  }
+  const tokens = [];
+  const re = /[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index > last) tokens.push({ text: text.slice(last, m.index), isWord: false });
+    tokens.push({ text: m[0], isWord: true });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) tokens.push({ text: text.slice(last), isWord: false });
+  return tokens;
+}
+
+// Cada palavra (exceto a principal) vira clicável para mostrar a tradução.
+function clickableWordsHtml(text) {
+  return splitIntoTokens(text).map(tok =>
+    tok.isWord
+      ? `<span class="vocab-word" role="button" tabindex="0" data-word="${escapeHtml(tok.text)}">${escapeHtml(tok.text)}</span>`
+      : escapeHtml(tok.text)
+  ).join("");
+}
+
+// Destaca a palavra principal (em vermelho, NÃO clicável) e deixa todas as
+// outras palavras da frase clicáveis.
 function highlightVocabWord(sentence, word) {
   const text = String(sentence || "");
   const target = String(word || "").trim();
-  if (!text || !target) return escapeHtml(text);
+  if (!text) return "";
+  if (!target) return clickableWordsHtml(text);
 
   const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`(${escapedTarget})`, "gi");
@@ -230,14 +292,145 @@ function highlightVocabWord(sentence, word) {
   let lastIndex = 0;
 
   for (const match of text.matchAll(pattern)) {
-    result += escapeHtml(text.slice(lastIndex, match.index));
+    result += clickableWordsHtml(text.slice(lastIndex, match.index));
     result += `<strong>${escapeHtml(match[0])}</strong>`;
     lastIndex = match.index + match[0].length;
   }
 
-  result += escapeHtml(text.slice(lastIndex));
+  result += clickableWordsHtml(text.slice(lastIndex));
   return result;
 }
+
+// ---- Destaque da tradução da palavra principal na frase traduzida ----------
+function stripDiacriticsSameLength(str) {
+  return Array.from(str).map(ch => {
+    const base = ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    return base.length === ch.length ? base : ch;
+  }).join("");
+}
+
+function translationCandidates(translation) {
+  const raw = String(translation || "").toLowerCase().replace(/\([^)]*\)/g, " ");
+  const out = [];
+  // Vários sentidos: "banco, assento" / "banco ou assento" / "manga; luva"
+  for (const sense of raw.split(/[,;]| ou /)) {
+    const parts = sense.split("/").map(t => t.trim()).filter(Boolean);
+    if (!parts.length) continue;
+    const base = parts[0];
+    out.push(base);
+    for (const extra of parts.slice(1)) {
+      if (extra.length <= 2) {
+        // Flexão de gênero: "bonito/a" -> "bonita"
+        if (/o$/.test(base)) out.push(base.slice(0, -1) + extra);
+        else out.push(base + extra);
+      } else {
+        out.push(extra); // sentido alternativo: "cantar/entoar"
+      }
+    }
+  }
+  return [...new Set(out)]
+    .map(t => t.replace(/^(?:o|a|os|as|um|uma|uns|umas|to)\s+/i, "").trim())
+    .filter(t => t.length >= 2);
+}
+
+// Devolve o HTML da frase traduzida com a tradução da palavra principal em
+// <strong> (vermelho). Se não achar a palavra na frase, só devolve o texto.
+function highlightTranslatedSentence(translatedSentence, wordTranslation) {
+  const text = String(translatedSentence || "");
+  const hay = stripDiacriticsSameLength(text).toLowerCase();
+  for (const cand of translationCandidates(wordTranslation)) {
+    const needle = stripDiacriticsSameLength(cand).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const attempts = [new RegExp(`(?<![\\p{L}\\p{N}])(${needle})(?![\\p{L}\\p{N}])`, "u")];
+    if (!/\s/.test(cand) && cand.length >= 5) {
+      const stem = needle.slice(0, cand.length >= 6 ? -2 : -1);
+      attempts.push(new RegExp(`(?<![\\p{L}\\p{N}])(${stem}[\\p{L}]*)`, "u"));
+    }
+    for (const re of attempts) {
+      const m = re.exec(hay);
+      if (m) {
+        const start = m.index, end = m.index + m[0].length;
+        return `${escapeHtml(text.slice(0, start))}<strong>${escapeHtml(text.slice(start, end))}</strong>${escapeHtml(text.slice(end))}`;
+      }
+    }
+  }
+  return escapeHtml(text);
+}
+
+// ---- Balão de tradução ao clicar numa palavra -----------------------------
+const vocabWordTranslations = new Map();
+let vocabWordTipEl = null;
+let vocabWordTipOwner = null;
+
+function closeVocabWordTip() {
+  if (vocabWordTipEl) { vocabWordTipEl.remove(); vocabWordTipEl = null; }
+  if (vocabWordTipOwner) { vocabWordTipOwner.classList.remove("is-open"); vocabWordTipOwner = null; }
+}
+
+function positionVocabWordTip() {
+  if (!vocabWordTipEl || !vocabWordTipOwner) return;
+  const r = vocabWordTipOwner.getBoundingClientRect();
+  const tipW = vocabWordTipEl.offsetWidth;
+  let left = r.left + r.width / 2 - tipW / 2;
+  left = Math.max(8, Math.min(left, window.innerWidth - tipW - 8));
+  vocabWordTipEl.style.left = `${left + window.scrollX}px`;
+  vocabWordTipEl.style.top = `${r.top + window.scrollY - vocabWordTipEl.offsetHeight - 10}px`;
+  const arrowX = Math.max(12, Math.min(r.left + r.width / 2 - left, tipW - 12));
+  vocabWordTipEl.style.setProperty("--tip-arrow-x", `${arrowX}px`);
+}
+
+async function openVocabWordTip(wordEl) {
+  if (vocabWordTipOwner === wordEl) { closeVocabWordTip(); return; }
+  closeVocabWordTip();
+
+  const word = wordEl.dataset.word || "";
+  const holder = wordEl.closest(".vocab-sentence-original");
+  const sentence = (holder?.textContent || "").trim();
+  if (!word) return;
+
+  vocabWordTipOwner = wordEl;
+  wordEl.classList.add("is-open");
+  const tip = document.createElement("div");
+  tip.className = "vocab-word-tip";
+  tip.setAttribute("role", "tooltip");
+  tip.textContent = "…";
+  document.body.appendChild(tip);
+  vocabWordTipEl = tip;
+  positionVocabWordTip();
+
+  const key = `${word.toLowerCase()}|${sentence}`;
+  try {
+    let translated = vocabWordTranslations.get(key);
+    if (!translated) {
+      const result = await apiFetch("/conversation/translate-word", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ word, sentence, source_language: vocabCards[vocabIndex]?.language || "", native_language: "pt" }),
+      });
+      translated = String(result?.translated || "").trim();
+      if (translated) vocabWordTranslations.set(key, translated);
+    }
+    if (vocabWordTipEl !== tip) return; // fechado/trocado enquanto carregava
+    tip.textContent = translated || "Tradução indisponível.";
+  } catch (err) {
+    if (vocabWordTipEl !== tip) return;
+    tip.textContent = "Tradução indisponível.";
+  }
+  positionVocabWordTip();
+}
+
+document.addEventListener("click", event => {
+  const wordEl = event.target.closest(".vocab-word");
+  if (wordEl) { openVocabWordTip(wordEl); return; }
+  if (!event.target.closest(".vocab-word-tip")) closeVocabWordTip();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") { closeVocabWordTip(); return; }
+  if ((event.key === "Enter" || event.key === " ") && event.target.classList?.contains("vocab-word")) {
+    event.preventDefault();
+    openVocabWordTip(event.target);
+  }
+});
+window.addEventListener("resize", positionVocabWordTip);
 
 function saveActiveVocabCard(card) {
   if (!card) return;
@@ -310,19 +503,19 @@ document.addEventListener("click", async event => {
 
   let sentence, stored;
   if (key === "main") {
-    sentence = card.example_sentence || "";
-    stored = card.example_translations?.[0];
+    sentence = currentMainSentence();
   } else {
     sentence = vocabExamples[Number(key)] || "";
-    const srcIndex = (card.example_sentences || []).indexOf(sentence);
-    stored = srcIndex >= 0 ? card.example_translations?.[srcIndex] : "";
   }
   if (!sentence) return;
+  const srcIndex = sentenceSourceIndex(card, sentence);
+  stored = srcIndex >= 0 ? card.example_translations?.[srcIndex] : "";
 
   btn.disabled = true;
   btn.classList.add("is-loading");
   try {
-    outEl.textContent = await getSentenceTranslation(sentence, stored);
+    const translatedSentence = await getSentenceTranslation(sentence, stored);
+    outEl.innerHTML = await highlightWithSenses(translatedSentence, sentence, card);
     outEl.hidden = false;
     origEl.hidden = true;
     btn.classList.add("is-active");
@@ -332,6 +525,94 @@ document.addEventListener("click", async event => {
   } finally {
     btn.disabled = false;
     btn.classList.remove("is-loading");
+  }
+});
+
+// Uma palavra pode ter mais de um sentido. Primeiro tenta todos os sentidos
+// conhecidos do card; se nenhum aparece na frase traduzida, pergunta qual o
+// sentido da palavra NESTA frase e tenta de novo.
+const vocabSenseCache = new Map();
+function hasHighlight(html) { return html.includes("<strong>"); }
+
+async function highlightWithSenses(translatedSentence, sentence, card) {
+  let html = highlightTranslatedSentence(translatedSentence, card.translation);
+  if (hasHighlight(html)) return html;
+
+  const key = `${card.word}|${sentence}`;
+  let contextual = vocabSenseCache.get(key);
+  if (contextual === undefined) {
+    try {
+      const result = await apiFetch("/conversation/translate-word", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          word: card.word,
+          sentence,
+          source_language: card.language || "",
+          native_language: "pt",
+          contextual: true,
+        }),
+      });
+      contextual = String(result?.translated || "").trim();
+    } catch (_) {
+      contextual = "";
+    }
+    vocabSenseCache.set(key, contextual);
+  }
+  if (contextual) html = highlightTranslatedSentence(translatedSentence, contextual);
+  return html;
+}
+
+function isMandarinCardData(card) {
+  return ["mandarim", "zh", "chinese"].includes(String(card?.language || "").trim().toLowerCase());
+}
+
+// Desenha a frase principal e a lista "Mais exemplos" (sem repetir a principal).
+function renderSentences(card) {
+  const isMandarin = isMandarinCardData(card);
+  const pinyinHtml = (sentence) => {
+    const idx = sentenceSourceIndex(card, sentence);
+    const pinyin = isMandarin && idx >= 0 ? card.example_pinyin_sentences?.[idx] : "";
+    return pinyin ? `<small class="vocab-example-pinyin">${escapeHtml(pinyin)}</small>` : "";
+  };
+
+  const main = currentMainSentence();
+  // Ao clicar na seta, a frase (e o pinyin) é trocada pela tradução no mesmo
+  // lugar; o segundo clique volta ao original. O botão "próxima" troca a frase.
+  if (vocabExampleEl) {
+    vocabExampleEl.innerHTML = main
+      ? `<span class="vocab-sentence"><span class="vocab-sentence-spacer"></span><span class="vocab-sentence-text"><span class="vocab-sentence-original">${highlightVocabWord(main, card.word)}${pinyinHtml(main)}</span><span class="vocab-sentence-translated" hidden></span></span>${translateButtonHtml("main")}</span>`
+      : "";
+  }
+
+  vocabSavedExamples = new Set();
+  vocabAudioCache = null; // o áudio da frase muda junto com a frase
+  vocabExamples = getDistinctExamples(card, main);
+  if (vocabMoreExamplesText) vocabMoreExamplesText.innerHTML = vocabExamples.map((sentence, index) => `
+    <div class="vocab-example-row">
+      <p><span class="vocab-sentence-original">${highlightVocabWord(sentence, card.word)}${pinyinHtml(sentence)}</span><span class="vocab-sentence-translated" hidden></span></p>
+      <div class="vocab-example-actions">
+        ${translateButtonHtml(index)}
+        <button type="button" class="vocab-example-save" data-index="${index}" aria-label="Salvar frase nos flashcards" title="Salvar nos flashcards">${bookmarkIcon(false)}</button>
+      </div>
+    </div>`).join("");
+  if (vocabMoreExamplesBtn) vocabMoreExamplesBtn.hidden = vocabExamples.length === 0;
+  if (!vocabExamples.length && vocabMoreExamplesBox) vocabMoreExamplesBox.hidden = true;
+}
+
+const vocabNextBtn = document.getElementById("vocab-next-sentence-btn");
+if (vocabNextBtn) vocabNextBtn.querySelector(".vocab-browse-action-icon").innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="m13 5 7 7-7 7"/></svg>`;
+
+// "Próximo": pula para a próxima palavra sem responder (a palavra pulada
+// volta numa fila futura, pois continua sem resposta no servidor).
+vocabNextBtn?.addEventListener("click", async () => {
+  if (!vocabCards[vocabIndex] || vocabAnswered || vocabNextBtn.disabled) return;
+  vocabNextBtn.disabled = true;
+  try {
+    clearActiveVocabCard();
+    await advanceVocabCard();
+  } finally {
+    vocabNextBtn.disabled = false;
   }
 });
 
@@ -348,6 +629,7 @@ function renderVocabCard(card) {
     return;
   }
 
+  closeVocabWordTip();
   vocabAnswered = false;
   vocabAudioCache = null;
   if (vocabWordEl) vocabWordEl.textContent = card.word;
@@ -365,19 +647,12 @@ function renderVocabCard(card) {
   }
   if (vocabPinyinEl) { vocabPinyinEl.textContent = isMandarinCard ? (card.pinyin || "") : ""; vocabPinyinEl.hidden = !isMandarinCard || !card.pinyin; }
   if (vocabTranslationEl) {
-    const translation = String(card.translation || "").trim();
+    const translation = formatPtTranslation(card.translation, card.part_of_speech);
     vocabTranslationEl.textContent = translation ? translation.charAt(0).toLocaleUpperCase("pt-BR") + translation.slice(1) : "";
   }
-  const mainExample = card.example_sentence || "";
-  const mainExamplePinyin = isMandarinCard && card.example_pinyin_sentences?.[0]
-    ? `<small class="vocab-example-pinyin">${escapeHtml(card.example_pinyin_sentences[0])}</small>` : "";
-  // Ao clicar na seta, a frase (e o pinyin) é trocada pela tradução no mesmo
-  // lugar; o segundo clique volta ao original.
-  if (vocabExampleEl) {
-    vocabExampleEl.innerHTML = mainExample
-      ? `<span class="vocab-sentence"><span class="vocab-sentence-spacer"></span><span class="vocab-sentence-text"><span class="vocab-sentence-original">${highlightVocabWord(mainExample, card.word)}${mainExamplePinyin}</span><span class="vocab-sentence-translated" hidden></span></span>${translateButtonHtml("main")}</span>`
-      : "";
-  }
+  // A frase principal é sempre a mesma do card; as outras vão em "Mais exemplos".
+  vocabMainSentences = getSentencePool(card).slice(0, 1);
+  vocabMainIdx = 0;
   // Não há mais limite visual de 10 palavras por sessão.
   if (vocabCounterEl) vocabCounterEl.textContent = "";
   setVocabFlag(card.language);
@@ -385,25 +660,11 @@ function renderVocabCard(card) {
 
   if (vocabMoreExamplesBox) vocabMoreExamplesBox.hidden = true;
   if (vocabMoreExamplesLabel) vocabMoreExamplesLabel.textContent = "Mais exemplos";
-  vocabSavedExamples = new Set();
-  vocabExamples = getDistinctExamples(card);
-  if (vocabMoreExamplesText) vocabMoreExamplesText.innerHTML = vocabExamples.map((sentence, index) => {
-    const sourceIndex = (card.example_sentences || []).indexOf(sentence);
-    const pinyin = isMandarinCard && sourceIndex >= 0 ? card.example_pinyin_sentences?.[sourceIndex] : "";
-    const translation = sourceIndex >= 0 ? card.example_translations?.[sourceIndex] : "";
-    return `
-    <div class="vocab-example-row">
-      <p><span class="vocab-sentence-original">${highlightVocabWord(sentence, card.word)}${pinyin ? `<small class="vocab-example-pinyin">${escapeHtml(pinyin)}</small>` : ""}</span><span class="vocab-sentence-translated" hidden></span></p>
-      <div class="vocab-example-actions">
-        ${translateButtonHtml(index)}
-        <button type="button" class="vocab-example-save" data-index="${index}" aria-label="Salvar frase nos flashcards" title="Salvar nos flashcards">${bookmarkIcon(false)}</button>
-      </div>
-    </div>`;
-  }).join("");
+  renderSentences(card);
   playVocabWord(card.word);
 
   if (vocabOptionsEl) vocabOptionsEl.innerHTML = (card.options || []).map(option =>
-    `<button type="button" class="vocab-browse-option" data-answer="${escapeHtml(option)}">${escapeHtml(option)}</button>`
+    `<button type="button" class="vocab-browse-option" data-answer="${escapeHtml(option)}">${escapeHtml(formatPtTranslation(option, card.part_of_speech))}</button>`
   ).join("");
 }
 
@@ -439,7 +700,7 @@ async function submitVocabAnswer(chosen, button) {
     SFX.play(correct ? "correct" : "wrong");
     button.classList.add(correct ? "is-correct" : "is-wrong");
     if (!correct) {
-      const correctOpt = buttons.find(opt => opt.textContent.trim().toLowerCase() === String(result.correct_answer).trim().toLowerCase());
+      const correctOpt = buttons.find(opt => (opt.dataset.answer || opt.textContent).trim().toLowerCase() === String(result.correct_answer).trim().toLowerCase());
       correctOpt?.classList.add("is-correct");
     }
 
@@ -461,7 +722,7 @@ vocabOptionsEl?.addEventListener("click", event => {
 async function playVocabAudio() {
   if (!vocabListenBtn) return;
   // Só a frase original — sem o pinyin nem a tradução que aparecem no card.
-  const text = String(vocabCards[vocabIndex]?.example_sentence || "").trim();
+  const text = currentMainSentence().trim();
   if (!text) return;
   vocabListenBtn.disabled = true;
   try {
@@ -519,7 +780,7 @@ vocabMoreExamplesText?.addEventListener("click", async event => {
 });
 
 vocabSaveBtn?.addEventListener("click", async () => {
-  const front = vocabExampleEl?.textContent?.trim();
+  const front = currentMainSentence().trim();
   if (!front || vocabSaveBtn.disabled) return;
 
   vocabSaveBtn.disabled = true;

@@ -46,9 +46,9 @@ from app.language import student_language, student_source_language
 from app.routers.pronunciation import transcribe_with_confidence, detect_spoken_language
 
 from ..services.conversation_ai import ConversationAiUnavailable, get_tutor_turn
-from ..services.conversation_schemas import TranslateRequest, TranslateResponse, TTSRequest
+from ..services.conversation_schemas import TranslateRequest, TranslateResponse, TranslateWordRequest, TTSRequest
 from ..services.conversation_session_manager import conversation_sessions, ConversationTurn
-from ..services.translation_service import translate_to_native
+from ..services.translation_service import google_translate_word, translate_to_native, translate_word_in_context
 from ..services.tts_service import synthesize_speech
 
 logger = logging.getLogger("lit.conversation_router")
@@ -451,6 +451,27 @@ async def translate_message(
     # somente a tradução exibida abaixo dela vai para a língua nativa.
     translated = await translate_to_native(payload.text, native)
     return TranslateResponse(original=payload.text, translated=translated)
+
+
+@router.post("/conversation/translate-word", response_model=TranslateResponse)
+async def translate_word(
+    payload: TranslateWordRequest,
+    user: User = Depends(get_current_approved_user),
+):
+    """Tradução de uma única palavra tocada numa frase (tela Aprender), com o contexto da frase."""
+    native = (payload.native_language or student_source_language(user) or "pt").strip().lower()
+    source = (payload.source_language or student_language(user) or "").strip().lower()
+    if payload.contextual:
+        # Sentido da palavra nesta frase: a IA enxerga o contexto; Google é reserva.
+        translated = await translate_word_in_context(payload.word, payload.sentence, native)
+        if not translated:
+            translated = await google_translate_word(payload.word, source, native)
+    else:
+        # Caminho principal: Google Translate (simples, rápido, sem chave).
+        translated = await google_translate_word(payload.word, source, native)
+        if not translated:
+            translated = await translate_word_in_context(payload.word, payload.sentence, native)
+    return TranslateResponse(original=payload.word, translated=translated)
 
 
 @router.post("/conversation/tts")

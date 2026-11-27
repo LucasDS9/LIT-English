@@ -393,6 +393,7 @@ class Exercise(Base):
     correct_answer = Column(Text, nullable=False)
     translation = Column(Text, nullable=True)
     word_choices = Column(Text, nullable=True)
+    tip = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 

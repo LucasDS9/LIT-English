@@ -330,7 +330,28 @@ def update_student_flashcard_front(
     if not front:
         raise HTTPException(status_code=422, detail="A frente do flashcard não pode ficar vazia.")
 
+    # Ao mudar a frente, o verso (tradução) precisa acompanhar a nova frase;
+    # senão a frente editada ficaria com a tradução da frase antiga.
+    back = card.back
+    try:
+        target_language = student_language(current_user)
+        native_language = current_user.native_language or "pt"
+        if target_language in {"ingles", "italiano", "frances", "mandarim"} and native_language == "pt":
+            back = translate_to_portuguese(front, target_language)
+        else:
+            front, back = build_target_language_flashcard(
+                front,
+                native_language=native_language,
+                target_language=target_language,
+            )
+    except (TranslationUnavailable, ValueError):
+        raise HTTPException(
+            status_code=502,
+            detail="Não foi possível gerar a tradução da nova frase agora. Tente de novo em instantes.",
+        )
+
     card.front = front
+    card.back = back
     db.commit()
     db.refresh(card)
     return card

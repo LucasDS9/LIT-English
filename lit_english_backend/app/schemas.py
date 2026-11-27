@@ -502,6 +502,7 @@ class ExerciseCreate(BaseModel):
     correct_answer: str
     translation: Optional[str] = None
     word_choices: Optional[str] = None  # comma-separated
+    tip: Optional[str] = None
 
 
 class ExerciseUpdate(BaseModel):
@@ -513,6 +514,7 @@ class ExerciseUpdate(BaseModel):
     correct_answer: Optional[str] = None
     translation: Optional[str] = None
     word_choices: Optional[str] = None
+    tip: Optional[str] = None
 
 
 class ExerciseOut(BaseModel):
@@ -525,6 +527,7 @@ class ExerciseOut(BaseModel):
     correct_answer: str
     translation: Optional[str]
     word_choices: Optional[str]
+    tip: Optional[str] = None
     created_at: datetime
 
     class Config:
@@ -541,6 +544,7 @@ class ExercisePracticeOut(BaseModel):
     prompt: str
     translation: Optional[str]
     word_choices: Optional[str]
+    tip: Optional[str] = None
     created_at: datetime
 
     class Config:

@@ -13,6 +13,14 @@ class TranslateResponse(BaseModel):
     translated: str
 
 
+class TranslateWordRequest(BaseModel):
+    word: str
+    sentence: str = ""
+    source_language: str = ""
+    native_language: str = "pt"
+    contextual: bool = False  # True: sentido da palavra NESTA frase (usa IA)
+
+
 class TTSRequest(BaseModel):
     text: str
     lang: str = "en-US"  # "en-US" ou "pt-BR"

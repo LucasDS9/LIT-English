@@ -2706,6 +2706,10 @@ function buildExerciciosView(container) {
   translateEn.innerHTML = '<label style="font-size:13px;font-weight:600;color:#444;">Resposta esperada em inglês</label>';
   const translateEnInput = document.createElement("input"); translateEnInput.type = "text"; translateEnInput.placeholder = "Ex: I need to finish my work by tomorrow."; translateEnInput.style.cssText = "width:100%;margin-top:4px;";
   translateEn.appendChild(translateEnInput); translateFields.appendChild(translateEn);
+  const translateTip = document.createElement("div"); translateTip.style.marginBottom = "12px";
+  translateTip.innerHTML = '<label style="font-size:13px;font-weight:600;color:#444;">Dica para o aluno (opcional)</label>';
+  const translateTipInput = document.createElement("input"); translateTipInput.type = "text"; translateTipInput.placeholder = "Ex: Use o sufixo one."; translateTipInput.style.cssText = "width:100%;margin-top:4px;";
+  translateTip.appendChild(translateTipInput); translateFields.appendChild(translateTip);
   const translateHint = document.createElement("p"); translateHint.style.cssText = "font-size:12px;color:#888;margin:0 0 4px;";
   translateHint.textContent = "O aluno vai ler a frase em português e digitar a tradução em inglês. A resposta é corrigida pela IA, que aceita paráfrases e sinônimos com o mesmo sentido.";
   translateFields.appendChild(translateHint);
@@ -2742,14 +2746,14 @@ function buildExerciciosView(container) {
       const pt = translatePtInput.value.trim(), en = translateEnInput.value.trim();
       if (!pt) { errorBox.textContent = "Informe a frase em português."; errorBox.hidden = false; return; }
       if (!en) { errorBox.textContent = "Informe a resposta esperada em inglês."; errorBox.hidden = false; return; }
-      payload = { title, type: "translate", part1: null, part2: null, prompt: pt, correct_answer: en, translation: null, word_choices: null };
+      payload = { title, type: "translate", part1: null, part2: null, prompt: pt, correct_answer: en, translation: null, word_choices: null, tip: translateTipInput.value.trim() || null };
     }
 
     addBtn.disabled = true; addBtn.textContent = "Adicionando...";
     try {
       const ex = await apiFetch("/exercises", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       pendingExercises.push(ex);
-      titleInput.value = ""; part1Input.value = ""; part2Input.value = ""; blankInput.value = ""; fillTransInput.value = ""; wordSentenceInput.value = ""; speakPtInput.value = ""; speakEnInput.value = ""; translatePtInput.value = ""; translateEnInput.value = "";
+      titleInput.value = ""; part1Input.value = ""; part2Input.value = ""; blankInput.value = ""; fillTransInput.value = ""; wordSentenceInput.value = ""; speakPtInput.value = ""; speakEnInput.value = ""; translatePtInput.value = ""; translateEnInput.value = ""; translateTipInput.value = "";
       showToast("Exercício adicionado à lista.");
       renderPendingList();
     } catch (err) {

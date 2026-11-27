@@ -256,6 +256,16 @@ def run_migrations():
                     )
                     conn.rollback()
 
+            # Dica opcional exibida no exercício Translate, quando fornecida pelo professor.
+            if _table_exists(conn, "exercises"):
+                try:
+                    if not _col_exists(conn, "exercises", "tip"):
+                        conn.execute(text("ALTER TABLE exercises ADD COLUMN tip TEXT"))
+                        conn.commit()
+                except Exception:
+                    logger.exception("Falha ao adicionar coluna tip em exercises, ignorando.")
+                    conn.rollback()
+
             # "Aprender": coluna `tip` (dica), nova, e `example_sentence`
             # passou a ser opcional (saudações usam `tip` no lugar da frase).
             if _table_exists(conn, "vocab_words"):

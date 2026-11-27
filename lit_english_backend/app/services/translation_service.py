@@ -81,3 +81,111 @@ async def translate_to_native(text: str, native_language: str = "pt") -> str:
     except Exception as exc:
         logger.warning("Falha ao traduzir via Groq: %s", exc)
         return text
+
+
+def _word_system_prompt(native_language: str) -> str:
+    name = _LANGUAGE_NAMES.get((native_language or "pt").strip().lower(), "português do Brasil")
+    return (
+        "O aluno está lendo uma frase na LÍNGUA-ALVO e tocou em UMA palavra para ver o significado. "
+        f"Traduza APENAS essa palavra para {name}, com o sentido que ela tem NESTA frase "
+        "(não o sentido mais comum fora de contexto). "
+        "Responda com a palavra ou expressão curta equivalente, sem explicações, sem aspas e sem a frase inteira. "
+        'Responda APENAS com um JSON no formato exato: {"translated": "..."}, sem nenhum texto antes ou depois.'
+    )
+
+
+async def translate_word_in_context(word: str, sentence: str, native_language: str = "pt") -> str:
+    """Traduz uma palavra da frase, levando em conta o contexto da frase."""
+    word = (word or "").strip()
+    sentence = (sentence or "").strip()
+    if not word:
+        return ""
+
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        logger.warning("GROQ_API_KEY não configurada -- tradução indisponível.")
+        return ""
+
+    user_content = f'Frase: "{sentence}"\nPalavra: "{word}"' if sentence else f'Palavra: "{word}"'
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": [
+            {"role": "system", "content": _word_system_prompt(native_language)},
+            {"role": "user", "content": user_content},
+        ],
+        "temperature": 0.1,
+        "max_tokens": 80,
+        "response_format": {"type": "json_object"},
+    }
+
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            r = await client.post(
+                GROQ_API_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+            )
+            r.raise_for_status()
+            parsed = json.loads(r.json()["choices"][0]["message"]["content"])
+            return str(parsed.get("translated", "")).strip()
+    except Exception as exc:
+        logger.warning("Falha ao traduzir palavra via Groq: %s", exc)
+        return ""
+
+
+# ---------------------------------------------------------------------------
+# Tradução simples de palavra via Google Translate (endpoint público, sem
+# chave) -- o mesmo serviço que o backend já usa como proxy no TTS. É o
+# caminho principal do toque em palavras; a IA (Groq) fica como reserva.
+# ---------------------------------------------------------------------------
+
+GOOGLE_TRANSLATE_URL = "https://translate.googleapis.com/translate_a/single"
+
+_GOOGLE_CODES = {
+    "ingles": "en", "inglês": "en", "en": "en", "english": "en",
+    "italiano": "it", "it": "it",
+    "frances": "fr", "francês": "fr", "fr": "fr",
+    "espanhol": "es", "es": "es",
+    "alemao": "de", "alemão": "de", "de": "de",
+    "mandarim": "zh-CN", "zh": "zh-CN", "chinese": "zh-CN",
+    "portugues": "pt", "português": "pt", "pt": "pt", "pt-br": "pt",
+}
+
+
+async def google_translate_word(word: str, source_language: str, native_language: str = "pt") -> str:
+    """Traduz uma palavra com o Google Translate. Devolve "" se falhar."""
+    word = (word or "").strip()
+    if not word:
+        return ""
+    sl = _GOOGLE_CODES.get((source_language or "").strip().lower(), "auto")
+    tl = _GOOGLE_CODES.get((native_language or "pt").strip().lower(), "pt")
+    if sl == tl:
+        return ""
+
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            r = await client.get(
+                GOOGLE_TRANSLATE_URL,
+                params={"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": word},
+                headers={
+                    "User-Agent": (
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                    ),
+                },
+            )
+            r.raise_for_status()
+            data = r.json()
+            # Formato: [[["traduzido", "original", ...], ...], ...]
+            pieces = [seg[0] for seg in (data[0] or []) if seg and seg[0]]
+            return "".join(pieces).strip()
+    except Exception as exc:
+        logger.warning("Falha ao traduzir palavra via Google Translate: %s", exc)
+        return ""

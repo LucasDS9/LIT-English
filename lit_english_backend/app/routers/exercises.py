@@ -123,6 +123,7 @@ def create_exercise(
         correct_answer=data.correct_answer,
         translation=data.translation,
         word_choices=data.word_choices,
+        tip=data.tip,
     )
     db.add(exercise)
     db.commit()

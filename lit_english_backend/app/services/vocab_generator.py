@@ -57,13 +57,13 @@ Para cada palavra devolva:
 - "distractors": EXATAMENTE 3 traduções erradas em português do Brasil. Devem ser da mesma
   classe gramatical, plausíveis (não absurdas), diferentes entre si e diferentes de "translation".
   Nenhuma pode ser sinônimo aceitável de "translation".
-- "example_sentences": EXATAMENTE 3 frases curtas e naturais (até ~12 palavras) na língua-alvo,
+- "example_sentences": EXATAMENTE 4 frases curtas, todas diferentes entre si,  e naturais (até ~12 palavras) na língua-alvo,
   cada uma contendo a palavra (pode estar flexionada).
-- Para mandarim: "example_pinyin_sentences" e "example_translations", cada um com EXATAMENTE 3 itens correspondentes às frases.
+- Para mandarim: "example_pinyin_sentences" e "example_translations", cada um com EXATAMENTE 4 itens correspondentes às frases.
 - "level": o nível CEFR da palavra.
 
 Responda APENAS com JSON válido, sem texto antes ou depois, no formato:
-{"words": [{"word": "...", "pinyin": "...", "part_of_speech": "...", "translation": "...", "distractors": ["...","...","..."], "example_sentences": ["...","...","..."], "example_pinyin_sentences": ["...","...","..."], "example_translations": ["...","...","..."], "level": "A1"}]}
+{"words": [{"word": "...", "pinyin": "...", "part_of_speech": "...", "translation": "...", "distractors": ["...","...","..."], "example_sentences": ["...","...","...","..."], "example_pinyin_sentences": ["...","...","...","..."], "example_translations": ["...","...","...","..."], "level": "A1"}]}
 """
 
 
@@ -77,12 +77,12 @@ class GeneratedWord:
     part_of_speech: str
     translation: str
     example_sentence: str
-    example_sentences: tuple[str, str, str]
+    example_sentences: tuple[str, ...]
     distractors: tuple[str, str, str]
     level: str
     pinyin: str = ""
-    example_pinyin_sentences: tuple[str, str, str] = ("", "", "")
-    example_translations: tuple[str, str, str] = ("", "", "")
+    example_pinyin_sentences: tuple[str, ...] = ("", "", "", "")
+    example_translations: tuple[str, ...] = ("", "", "", "")
 
 
 def _norm(text: str) -> str:
@@ -110,11 +110,11 @@ def _validate_item(item: dict, level: str, known: set[str]) -> GeneratedWord | N
     options = {translation, *distractors}
     if len(options) != 4:
         return None
-    # 3 frases de exemplo, e a palavra tem que aparecer em pelo menos uma
+    # 4 frases de exemplo (1 principal + 3 em "Mais exemplos"), e a palavra tem que aparecer em pelo menos uma
     # (a palavra pode vir flexionada, então comparamos pelo radical).
-    if len(sentences) != 3 or any(not s for s in sentences):
+    if len(sentences) != 4 or any(not s for s in sentences):
         return None
-    if len({_norm(sentence) for sentence in sentences}) != 3:
+    if len({_norm(sentence) for sentence in sentences}) != 4:
         return None
     stem = _norm(word)
     stem = stem[: max(3, len(stem) - 2)] if " " not in stem else stem
@@ -130,11 +130,11 @@ def _validate_item(item: dict, level: str, known: set[str]) -> GeneratedWord | N
         part_of_speech=pos,
         translation=translation,
         example_sentence=sentences[0],
-        example_sentences=(sentences[0], sentences[1], sentences[2]),
+        example_sentences=tuple(sentences),
         distractors=(distractors[0], distractors[1], distractors[2]),
         pinyin=str(item.get("pinyin") or "").strip(),
-        example_pinyin_sentences=tuple((item.get("example_pinyin_sentences") or ["", "", ""])[:3]) if len(item.get("example_pinyin_sentences") or []) >= 3 else ("", "", ""),
-        example_translations=tuple((item.get("example_translations") or ["", "", ""])[:3]) if len(item.get("example_translations") or []) >= 3 else ("", "", ""),
+        example_pinyin_sentences=tuple((item.get("example_pinyin_sentences") or [])[:4]) if len(item.get("example_pinyin_sentences") or []) >= 4 else ("", "", "", ""),
+        example_translations=tuple((item.get("example_translations") or [])[:4]) if len(item.get("example_translations") or []) >= 4 else ("", "", "", ""),
         level=item_level,
     )
 

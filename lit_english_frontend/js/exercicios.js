@@ -188,7 +188,7 @@ function goToNext() {
 // (.review-card → .counter + .card-body), com badge do tipo de exercício
 // ---------------------------------------------------------------------------
 
-function buildCardBox(ex, badgeLabel) {
+function buildCardBox(ex, badgeLabel, options = {}) {
   const cardBox = document.createElement("div");
   cardBox.className = "review-card";
   cardBox.dataset.exId = ex.id;
@@ -220,16 +220,16 @@ function buildCardBox(ex, badgeLabel) {
   body.className = "card-body";
   cardBox.appendChild(body);
 
-  if (ex.title) {
-    const subjectLabel = document.createElement("div");
-    subjectLabel.innerHTML = `<span style="font-size:13px;font-weight:700;color:var(--text);letter-spacing:1px;text-transform:uppercase;border-bottom:2px solid var(--text);padding-bottom:2px;">Assunto</span>`;
-    body.appendChild(subjectLabel);
+  // Todos os tipos usam o mesmo layout do Translate (card grande, título
+  // vermelho em destaque, botão largo). Ver .exercise-translate-card no CSS.
+  cardBox.classList.add("exercise-translate-card");
+  body.classList.add("exercise-translate-body");
 
-    const subjectTitle = document.createElement("p");
-    subjectTitle.className = "front-text";
-    subjectTitle.style.cssText = "font-size:26px;text-transform:none;";
-    subjectTitle.textContent = ex.title;
-    body.appendChild(subjectTitle);
+  if (ex.title && options.includeTitle !== false) {
+    const promptTitle = document.createElement("h2");
+    promptTitle.className = "exercise-translate-title";
+    promptTitle.textContent = ex.title;
+    body.appendChild(promptTitle);
   }
 
   return { cardBox, body };
@@ -297,7 +297,7 @@ function buildFillBlankCard(ex) {
   const { cardBox, body } = buildCardBox(ex, "Fill in the blank");
 
   const sentenceRow = document.createElement("div");
-  sentenceRow.style.cssText = "display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:18px;font-weight:500;color:var(--text);width:100%;max-width:100%;box-sizing:border-box;overflow-wrap:break-word;word-break:break-word;";
+  sentenceRow.className = "exercise-fill-row";
 
   if (ex.part1) {
     const p1 = document.createElement("span");
@@ -307,8 +307,9 @@ function buildFillBlankCard(ex) {
 
   const input = document.createElement("input");
   input.type = "text";
-  input.style.cssText = "width:160px;text-align:center;border:2px solid var(--primary);border-radius:8px;padding:10px 12px;font-size:17px;font-weight:700;color:var(--primary);outline:none;background:var(--bg);";
-  input.placeholder = "...";
+  input.className = "exercise-fill-input";
+  input.autocomplete = "off";
+  input.autocapitalize = "off";
   sentenceRow.appendChild(input);
 
   if (ex.part2) {
@@ -321,8 +322,9 @@ function buildFillBlankCard(ex) {
 
   if (ex.translation) {
     const transWrap = document.createElement("div");
-    transWrap.style.cssText = "text-align:center;margin-top:4px;";
-    transWrap.innerHTML = `<div style="font-size:12px;font-weight:700;color:var(--primary);letter-spacing:1px;margin-bottom:4px;">TRADUÇÃO</div><div style="font-size:14px;color:var(--text-secondary);">${ex.translation}</div>`;
+    transWrap.className = "exercise-fill-translation";
+    transWrap.innerHTML = `<div class="exercise-fill-translation-label">TRADUÇÃO</div><div class="exercise-fill-translation-text"></div>`;
+    transWrap.querySelector(".exercise-fill-translation-text").textContent = ex.translation;
     body.appendChild(transWrap);
   }
 
@@ -403,12 +405,11 @@ function buildListenTypeCard(ex) {
   const { cardBox, body } = buildCardBox(ex, "Listen and type");
 
   const audioControls = document.createElement("div");
-  audioControls.style.cssText = "display:flex;align-items:center;justify-content:center;gap:14px;";
+  audioControls.className = "exercise-audio-controls";
 
   const playBtn = document.createElement("button");
   playBtn.type = "button";
-  playBtn.className = "speak-btn";
-  playBtn.style.cssText = "width:56px;height:56px;";
+  playBtn.className = "speak-btn exercise-big-btn";
   playBtn.innerHTML = Icons.play;
   audioControls.appendChild(playBtn);
 
@@ -417,7 +418,7 @@ function buildListenTypeCard(ex) {
   replayBtn.className = "icon-btn";
   replayBtn.title = "Reescutar do começo";
   replayBtn.innerHTML = Icons.refresh;
-  replayBtn.style.cssText = "width:40px;height:40px;";
+  replayBtn.classList.add("exercise-replay-btn");
   audioControls.appendChild(replayBtn);
 
   body.appendChild(audioControls);
@@ -501,11 +502,12 @@ function buildListenTypeCard(ex) {
   });
 
   const inputLabel = document.createElement("div");
-  inputLabel.style.cssText = "font-size:14px;color:var(--text-secondary);";
+  inputLabel.className = "exercise-input-label";
   inputLabel.textContent = "Digite em inglês o que você ouviu:";
   body.appendChild(inputLabel);
 
   const input = createAutoGrowTextInput({ placeholder: "Type in English..." });
+  input.classList.add("exercise-translate-input");
   body.appendChild(input);
 
   const resultArea = buildResultArea();
@@ -575,25 +577,23 @@ function buildSpeakingCard(ex) {
   const { cardBox, body } = buildCardBox(ex, "Speak it!");
 
   const ptLabel = document.createElement("div");
-  ptLabel.style.cssText = "font-size:13px;font-weight:700;color:var(--primary);letter-spacing:1px;";
+  ptLabel.className = "exercise-input-label";
   ptLabel.textContent = "Leia e fale em inglês:";
   body.appendChild(ptLabel);
 
   const ptText = document.createElement("p");
-  ptText.className = "front-text";
-  ptText.style.cssText = "font-size:24px;text-transform:none;";
+  ptText.className = "exercise-translate-prompt";
   ptText.textContent = ex.prompt;
   body.appendChild(ptText);
 
   const recordBtn = document.createElement("button");
   recordBtn.type = "button";
-  recordBtn.className = "speak-btn";
-  recordBtn.style.cssText = "width:56px;height:56px;";
+  recordBtn.className = "speak-btn exercise-big-btn";
   recordBtn.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/><path d="M9 22h6"/></svg>`;
   body.appendChild(recordBtn);
 
   const statusText = document.createElement("div");
-  statusText.style.cssText = "font-size:13px;color:var(--text-muted);max-width:380px;";
+  statusText.className = "exercise-status-text";
   statusText.textContent = "Toque no microfone e fale a frase em inglês. Para acertar, todas as palavras precisam estar certas.";
   body.appendChild(statusText);
 
@@ -713,26 +713,46 @@ function buildSpeakingCard(ex) {
 // ---------------------------------------------------------------------------
 
 function buildTranslateCard(ex) {
-  const { cardBox, body } = buildCardBox(ex, "Translate");
+  const { cardBox, body } = buildCardBox(ex, "Translate", { includeTitle: false });
+  cardBox.classList.add("exercise-translate-card");
+  body.classList.add("exercise-translate-body");
 
-  const ptLabel = document.createElement("div");
-  ptLabel.style.cssText = "font-size:13px;font-weight:700;color:var(--text);letter-spacing:1px;";
-  ptLabel.textContent = "Traduza para o inglês:";
-  body.appendChild(ptLabel);
+  if (ex.title) {
+    const promptTitle = document.createElement("h2");
+    promptTitle.className = "exercise-translate-title";
+    promptTitle.textContent = ex.title;
+    body.appendChild(promptTitle);
+  }
 
   const ptText = document.createElement("p");
-  ptText.className = "front-text";
-  ptText.style.cssText = "font-size:24px;text-transform:none;";
+  ptText.className = "exercise-translate-prompt";
   ptText.textContent = ex.prompt;
   body.appendChild(ptText);
 
-  const inputLabel = document.createElement("div");
-  inputLabel.style.cssText = "font-size:14px;color:var(--text-secondary);";
-  inputLabel.textContent = "Digite a tradução em inglês:";
-  body.appendChild(inputLabel);
-
   const input = createAutoGrowTextInput({ placeholder: "Type in English..." });
+  input.classList.add("exercise-translate-input");
   body.appendChild(input);
+
+  // A dica é conteúdo fornecido no cadastro do exercício pelo professor.
+  // Sem uma dica cadastrada, a área inteira é omitida (nada de texto genérico).
+  const suppliedTip = String(ex.tip || ex.hint || "").trim();
+  if (suppliedTip) {
+    const tip = document.createElement("div");
+    tip.className = "exercise-translate-tip";
+    const tipIcon = document.createElement("span");
+    tipIcon.className = "exercise-translate-tip-icon";
+    tipIcon.setAttribute("aria-hidden", "true");
+    tipIcon.innerHTML = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 31c-2-2-5-6-5-11a12 12 0 1 1 24 0c0 5-3 9-5 11l-1 4H18l-1-4Z"/><path d="M19 40h10M21 44h6M24 2v4M6 20H2m44 0h-4M10 7l3 3m25-3-3 3"/><path d="M20 19c0-3 2-5 5-5"/></svg>`;
+    const tipCopy = document.createElement("span");
+    tipCopy.className = "exercise-translate-tip-copy";
+    const tipHeading = document.createElement("strong");
+    tipHeading.textContent = "Dica";
+    const tipText = document.createElement("span");
+    tipText.textContent = suppliedTip;
+    tipCopy.append(tipHeading, tipText);
+    tip.append(tipIcon, tipCopy);
+    body.appendChild(tip);
+  }
 
   const resultArea = buildResultArea();
   body.appendChild(resultArea);

@@ -210,8 +210,13 @@ def _ensure_auto_vocab_for_student(student: User, db: Session) -> None:
             )
             .first()
         )
-        # Backfill das 3 frases para palavras criadas antes deste campo.
-        if not word.example_sentences:
+        # Backfill das frases para palavras criadas antes deste campo (ou
+        # quando o catálogo passou a ter mais frases: 1 principal + 3 exemplos).
+        try:
+            stored_sentences = json.loads(word.example_sentences) if word.example_sentences else []
+        except (TypeError, ValueError):
+            stored_sentences = []
+        if len(stored_sentences) < len(item.example_sentences):
             word.example_sentences = json.dumps(list(item.example_sentences), ensure_ascii=False)
 
         if not assignment:

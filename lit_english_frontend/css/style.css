@@ -6527,3 +6527,462 @@ img, video, iframe, canvas {
   .learn-create-fields { gap: 14px; padding-top: 12px; }
   .learn-create-input-wrap textarea { height: 84px; min-height: 84px; font-size: 16px; padding: 12px 14px; }
 }
+
+/* Translate em Exercises: composição inspirada no layout de referência.
+   Escopo restrito para não alterar os outros tipos de exercício. */
+.exercise-translate-card {
+  background: #fff;
+  color: #171717;
+  border-color: #e6e6e6;
+  padding: 42px 54px 48px;
+  min-height: 620px;
+}
+.exercise-translate-card > div:first-child > span:first-child {
+  color: #a20f2d !important;
+  border-color: #a20f2d !important;
+  padding: 7px 20px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+.exercise-translate-card > div:first-child .counter,
+.exercise-translate-card > div:nth-child(2) {
+  color: #858995;
+  font-size: 15px;
+}
+.exercise-translate-card .exercise-translate-body {
+  gap: 28px;
+  padding: 24px 0 12px;
+}
+.exercise-translate-title {
+  margin: 26px 0 4px;
+  color: #a20f2d;
+  font-size: clamp(34px, 5vw, 54px);
+  line-height: 1.12;
+  font-weight: 800;
+  text-align: center;
+}
+.exercise-translate-prompt {
+  margin: 8px 0 18px;
+  color: #111;
+  font-size: clamp(24px, 3.5vw, 38px);
+  line-height: 1.3;
+  font-weight: 500;
+  text-align: center;
+}
+.exercise-translate-input {
+  width: min(100%, 870px) !important;
+  max-width: 870px !important;
+  min-height: 82px !important;
+  padding: 18px 24px !important;
+  border: 2px solid #a20f2d !important;
+  border-radius: 24px !important;
+  color: #171717 !important;
+  background: #fff !important;
+  font-size: 25px !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+}
+.exercise-translate-input::placeholder {
+  color: #858995;
+  opacity: 1;
+}
+.exercise-translate-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  width: min(100%, 650px);
+  margin: 18px auto 12px;
+  color: #a20f2d;
+  text-align: left;
+}
+.exercise-translate-tip-icon {
+  display: flex;
+  width: 82px;
+  height: 82px;
+  flex: 0 0 82px;
+  align-items: center;
+  justify-content: center;
+  border-right: 2px solid #a20f2d;
+  padding-right: 22px;
+}
+.exercise-translate-tip-icon svg { width: 58px; height: 58px; }
+.exercise-translate-tip-copy { display: flex; flex-direction: column; gap: 5px; color: #111; font-size: 22px; }
+.exercise-translate-tip-copy strong { color: #a20f2d; font-size: 25px; }
+.exercise-translate-card .review-actions { width: 100%; margin-top: 18px; }
+.exercise-translate-card .review-actions > div:last-child { max-width: 620px !important; }
+.exercise-translate-card .review-actions .btn {
+  min-height: 68px;
+  border: 2px solid #a20f2d;
+  border-radius: 18px;
+  color: #a20f2d;
+  background: #fff;
+  font-size: 23px;
+  font-weight: 700;
+}
+.exercise-translate-card .review-actions .btn:hover { background: #fff7f8; }
+@media (max-width: 640px) {
+  .exercise-translate-card { padding: 26px 20px 30px; min-height: 560px; }
+  .exercise-translate-card .exercise-translate-body { gap: 20px; }
+  .exercise-translate-title { margin-top: 22px; font-size: 34px; }
+  .exercise-translate-prompt { font-size: 25px; }
+  .exercise-translate-input { min-height: 66px !important; font-size: 19px !important; border-radius: 18px !important; }
+  .exercise-translate-tip { gap: 14px; }
+  .exercise-translate-tip-icon { width: 62px; height: 62px; flex-basis: 62px; padding-right: 12px; }
+  .exercise-translate-tip-icon svg { width: 44px; height: 44px; }
+  .exercise-translate-tip-copy { font-size: 17px; }
+  .exercise-translate-tip-copy strong { font-size: 20px; }
+}
+
+/* Ajuste estrutural do Translate: todo o conteúdo (incluindo dica e ações)
+   permanece dentro do mesmo card. Não afeta os outros exercícios. */
+.review-area-centered .review-card.exercise-translate-card {
+  width: min(100%, 1050px);
+  min-height: 760px;
+  height: auto;
+  margin: 0 auto;
+  padding: 42px 54px 48px;
+  overflow: visible;
+  box-sizing: border-box;
+}
+.review-area-centered .review-card.exercise-translate-card .exercise-translate-body {
+  flex: 1 0 auto;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 26px 0 0;
+  min-width: 0;
+}
+.review-area-centered .review-card.exercise-translate-card .exercise-translate-title {
+  width: 100%;
+  margin: 82px 0 34px;
+  font-size: clamp(38px, 4.2vw, 58px);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.review-area-centered .review-card.exercise-translate-card .exercise-translate-prompt {
+  width: 100%;
+  margin: 0 0 42px;
+  font-size: clamp(25px, 3vw, 40px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.review-area-centered .review-card.exercise-translate-card .exercise-translate-input {
+  width: min(100%, 870px) !important;
+  max-width: 870px !important;
+  min-height: 82px !important;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.review-area-centered .review-card.exercise-translate-card .exercise-translate-tip {
+  width: min(100%, 650px);
+  margin: 78px auto 20px;
+}
+.review-area-centered .review-card.exercise-translate-card .review-actions {
+  width: 100%;
+  margin: 76px auto 0;
+  padding: 0;
+}
+.review-area-centered .review-card.exercise-translate-card .review-actions > div:last-child {
+  width: min(100%, 620px) !important;
+  max-width: 620px !important;
+}
+.review-area-centered .review-card.exercise-translate-card .review-actions .btn {
+  width: 100%;
+  min-height: 68px;
+  box-sizing: border-box;
+}
+@media (max-width: 640px) {
+  .review-area-centered .review-card.exercise-translate-card {
+    min-height: 0;
+    padding: 28px 20px 30px;
+  }
+  .review-area-centered .review-card.exercise-translate-card .exercise-translate-title {
+    margin: 52px 0 28px;
+    font-size: 34px;
+  }
+  .review-area-centered .review-card.exercise-translate-card .exercise-translate-prompt {
+    margin-bottom: 30px;
+    font-size: 25px;
+  }
+  .review-area-centered .review-card.exercise-translate-card .exercise-translate-tip {
+    margin-top: 44px;
+  }
+  .review-area-centered .review-card.exercise-translate-card .review-actions {
+    margin-top: 44px;
+  }
+}
+
+
+/* ==========================================================================
+   Menu do usuário (nome no topo) e botão Configurações
+   - PC: "Configurações" aparece na barra lateral; o badge é só texto.
+   - Celular (<= 860px): o nome vira botão com menu suspenso
+     (Meu perfil / Configurações / Sair); Configurações e Sair saem da
+     barra inferior para não ficarem duplicados.
+   ========================================================================== */
+.user-menu-chevron,
+.user-menu {
+  display: none;
+}
+
+.page-blank {
+  min-height: 60vh;
+}
+
+@media (max-width: 860px) {
+  .aluno-badge[role="button"] {
+    position: relative;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sidebar {
+    overflow: visible;
+  }
+
+  .aluno-badge .name {
+    color: var(--sidebar-text);
+    font-weight: 600;
+  }
+
+  .user-menu-chevron {
+    display: inline-flex;
+    color: var(--sidebar-text);
+    transition: transform 0.15s ease;
+  }
+
+  .user-menu-chevron svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .aluno-badge.is-open .user-menu-chevron {
+    transform: rotate(180deg);
+  }
+
+  .user-menu:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 210px;
+    padding: 8px;
+    gap: 2px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 32px rgba(20, 20, 30, 0.16);
+    z-index: 60;
+  }
+
+  .user-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 12px;
+    border: none;
+    background: transparent;
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--text);
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .user-menu-item:hover,
+  .user-menu-item:focus-visible {
+    background: var(--primary-pale);
+    outline: none;
+  }
+
+  .user-menu-item svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: var(--primary);
+  }
+
+  /* Saem da barra inferior: agora ficam no menu do nome */
+  .nav #logout-btn,
+  .nav .nav-item--settings {
+    display: none;
+  }
+}
+
+
+/* ==========================================================================
+   Exercises — Fill in the blank, Listen and type e Speak it!
+   Usam o mesmo card/tamanho do Translate (.exercise-translate-card é
+   aplicado a todos os tipos em buildCardBox). Aqui só ficam os elementos
+   que são específicos de cada tipo.
+   ========================================================================== */
+
+/* Fill in the blank: frase com lacuna */
+.exercise-fill-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  width: 100%;
+  margin: 0 0 42px;
+  color: #111;
+  font-size: clamp(25px, 3vw, 40px);
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.exercise-fill-input {
+  width: 260px;
+  max-width: 100%;
+  min-height: 70px;
+  padding: 10px 18px;
+  border: 2px solid #a20f2d;
+  border-radius: 18px;
+  background: #fff;
+  color: #171717;
+  font-family: inherit;
+  font-size: 28px;
+  font-weight: 500;
+  text-align: center;
+  outline: none;
+  box-sizing: border-box;
+}
+.exercise-fill-input:disabled { background: #fff; opacity: 0.85; }
+.exercise-fill-translation {
+  text-align: center;
+  margin: 0 0 10px;
+}
+.exercise-fill-translation-label {
+  color: #a20f2d;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+.exercise-fill-translation-text {
+  color: #111;
+  font-size: 22px;
+}
+
+/* Rótulos de apoio (Listen and type / Speak it!) */
+.exercise-input-label {
+  margin: 0 0 22px;
+  color: #858995;
+  font-size: 20px;
+  font-weight: 500;
+  text-align: center;
+}
+.exercise-status-text {
+  max-width: 620px;
+  margin: 26px auto 0;
+  color: #858995;
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* Botões de áudio / microfone */
+.exercise-audio-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 0 0 40px;
+}
+.speak-btn.exercise-big-btn {
+  width: 96px;
+  height: 96px;
+  border-width: 2px;
+  border-color: #a20f2d;
+  color: #a20f2d;
+}
+.speak-btn.exercise-big-btn svg { width: 40px; height: 40px; }
+.exercise-replay-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+.exercise-replay-btn svg { width: 24px; height: 24px; }
+
+/* Speak it!: o microfone fica logo abaixo da frase */
+.review-area-centered .review-card.exercise-translate-card .exercise-translate-prompt + .speak-btn {
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .exercise-fill-row { gap: 10px; font-size: 24px; margin-bottom: 30px; }
+  .exercise-fill-input { width: 180px; min-height: 56px; font-size: 21px; border-radius: 14px; }
+  .exercise-fill-translation-text { font-size: 17px; }
+  .exercise-input-label { font-size: 16px; margin-bottom: 16px; }
+  .exercise-status-text { font-size: 15px; }
+  .exercise-audio-controls { margin-bottom: 28px; }
+  .speak-btn.exercise-big-btn { width: 76px; height: 76px; }
+  .speak-btn.exercise-big-btn svg { width: 32px; height: 32px; }
+}
+
+
+/* ==========================================================================
+   Aprender — palavras clicáveis nas frases (exceto a palavra principal)
+   e balão de tradução.
+   ========================================================================== */
+.vocab-word {
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.12s ease;
+}
+.vocab-word:hover,
+.vocab-word:focus-visible,
+.vocab-word.is-open {
+  background: var(--primary-pale, #fbeeee);
+  outline: none;
+}
+.vocab-word-tip {
+  position: absolute;
+  z-index: 1000;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 8px 22px rgba(20, 20, 30, 0.22);
+  pointer-events: none;
+}
+.vocab-word-tip::after {
+  content: "";
+  position: absolute;
+  left: var(--tip-arrow-x, 50%);
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: var(--primary);
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+/* A tradução da palavra principal, na frase virada, também em vermelho. */
+.vocab-sentence-translated strong {
+  color: var(--primary);
+  font-weight: 800;
+}
+
+
+/* Aprender — com 4 botões de ação (Ouvir / Salvar / Mais exemplos / Próximo)
+   o espaçamento interno é menor para os textos caberem inteiros. */
+@media (min-width: 641px) {
+  .vocab-browse-actions { gap: 10px; }
+  .vocab-browse-actions .vocab-browse-action { padding: 13px 12px; gap: 9px; font-size: 14px; }
+}
+
+/* Seta do botão "Próximo" */
+#vocab-next-sentence-btn .vocab-browse-action-icon { width: 20px; height: 20px; color: var(--primary); }
+#vocab-next-sentence-btn .vocab-browse-action-icon svg { width: 100%; height: 100%; stroke: currentColor; fill: none; }
