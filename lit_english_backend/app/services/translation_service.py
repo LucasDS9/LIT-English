@@ -157,6 +157,67 @@ _GOOGLE_CODES = {
 }
 
 
+_BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+)
+
+GOOGLE_TRANSLATE_URL_ALT = "https://clients5.google.com/translate_a/t"
+MYMEMORY_URL = "https://api.mymemory.translated.net/get"
+
+_MYMEMORY_CODES = {"zh-CN": "zh-CN", "pt": "pt-BR"}
+
+
+async def _google_alt_translate(word: str, sl: str, tl: str) -> str:
+    """Segundo endpoint público do Google (reserva do primeiro)."""
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            r = await client.get(
+                GOOGLE_TRANSLATE_URL_ALT,
+                params={"client": "dict-chrome-ex", "sl": sl, "tl": tl, "q": word},
+                headers={"User-Agent": _BROWSER_UA},
+            )
+            r.raise_for_status()
+            data = r.json()
+            first = data[0] if isinstance(data, list) and data else ""
+            if isinstance(first, list):
+                first = first[0] if first else ""
+            return str(first or "").strip()
+    except Exception as exc:
+        logger.warning("Falha ao traduzir palavra via Google (alt): %s", exc)
+        return ""
+
+
+async def mymemory_translate_word(word: str, source_language: str, native_language: str = "pt") -> str:
+    """Tradução via MyMemory (API pública gratuita, sem chave). Devolve "" se falhar."""
+    word = (word or "").strip()
+    if not word:
+        return ""
+    sl = _GOOGLE_CODES.get((source_language or "").strip().lower(), "en")
+    if sl == "auto":
+        sl = "en"
+    tl = _GOOGLE_CODES.get((native_language or "pt").strip().lower(), "pt")
+    if sl == tl:
+        return ""
+    sl = _MYMEMORY_CODES.get(sl, sl)
+    tl = _MYMEMORY_CODES.get(tl, tl)
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            r = await client.get(MYMEMORY_URL, params={"q": word, "langpair": f"{sl}|{tl}"})
+            r.raise_for_status()
+            translated = str((r.json().get("responseData") or {}).get("translatedText") or "").strip()
+            if translated.upper().startswith(("MYMEMORY WARNING", "PLEASE SELECT")):
+                return ""
+            return translated
+    except Exception as exc:
+        logger.warning("Falha ao traduzir palavra via MyMemory: %s", exc)
+        return ""
+
+
 async def google_translate_word(word: str, source_language: str, native_language: str = "pt") -> str:
     """Traduz uma palavra com o Google Translate. Devolve "" se falhar."""
     word = (word or "").strip()
@@ -185,7 +246,9 @@ async def google_translate_word(word: str, source_language: str, native_language
             data = r.json()
             # Formato: [[["traduzido", "original", ...], ...], ...]
             pieces = [seg[0] for seg in (data[0] or []) if seg and seg[0]]
-            return "".join(pieces).strip()
+            result = "".join(pieces).strip()
+            if result:
+                return result
     except Exception as exc:
         logger.warning("Falha ao traduzir palavra via Google Translate: %s", exc)
-        return ""
+    return await _google_alt_translate(word, sl, tl)

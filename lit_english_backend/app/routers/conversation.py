@@ -48,7 +48,7 @@ from app.routers.pronunciation import transcribe_with_confidence, detect_spoken_
 from ..services.conversation_ai import ConversationAiUnavailable, get_tutor_turn
 from ..services.conversation_schemas import TranslateRequest, TranslateResponse, TranslateWordRequest, TTSRequest
 from ..services.conversation_session_manager import conversation_sessions, ConversationTurn
-from ..services.translation_service import google_translate_word, translate_to_native, translate_word_in_context
+from ..services.translation_service import google_translate_word, mymemory_translate_word, translate_to_native, translate_word_in_context
 from ..services.tts_service import synthesize_speech
 
 logger = logging.getLogger("lit.conversation_router")
@@ -466,11 +466,17 @@ async def translate_word(
         translated = await translate_word_in_context(payload.word, payload.sentence, native)
         if not translated:
             translated = await google_translate_word(payload.word, source, native)
+        if not translated:
+            translated = await mymemory_translate_word(payload.word, source, native)
     else:
         # Caminho principal: Google Translate (simples, rápido, sem chave).
         translated = await google_translate_word(payload.word, source, native)
         if not translated:
             translated = await translate_word_in_context(payload.word, payload.sentence, native)
+        if not translated:
+            translated = await mymemory_translate_word(payload.word, source, native)
+    if not translated:
+        logger.warning("translate-word: todas as fontes falharam (word=%r, source=%r)", payload.word, source)
     return TranslateResponse(original=payload.word, translated=translated)
 
 
